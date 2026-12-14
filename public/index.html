@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cálculo de Horário Amição</title>
+
+    <!-- Biblioteca de Confetes/Pérolas Coloridas -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* --- PAINEL DE TESTE DOS CLIMAS --- */
+        .painel-teste {
+            position: fixed;
+            top: 10px;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(5px);
+            padding: 6px 12px;
+            border-radius: 20px;
+            display: flex;
+            gap: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        /* Botão Contador de Visitas no Rodapé */
+        .contador-visitas {
+            position: fixed;
+            bottom: 12px;
+            right: 12px;
+            z-index: 70;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            color: #ffffff;
+            padding: 8px 14px;
+            border-radius: 14px;
+            font-size: 0.8rem;
+            border: 1px solid rgba(0, 229, 255, 0.35);
+            font-family: monospace;
+            letter-spacing: 0.4px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+        }
+
+        .contador-visitas:hover {
+            background: rgba(0, 229, 255, 0.18);
+            border-color: rgba(0, 229, 255, 0.8);
+        }
+
+        .contador-visitas:active {
+            transform: scale(0.95);
+        }
+
+        .painel-teste button {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #fff;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .painel-teste button:hover, .painel-teste button.ativo {
+            background: #ff0055;
+            font-weight: bold;
+        }
+
+        /* --- PRELOADER --- */
+        #preloader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0d0f18;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.6s ease, visibility 0.6s ease;
+        }
+
+        .preloader-content {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .svg-loader {
+            width: 120px;
+            height: 120px;
+            position: relative;
+        }
+
+        .svg-loader svg {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .ring-outer {
+            animation: rotateHorario 4s linear infinite;
+            transform-origin: center;
+        }
+
+        .ring-inner {
+            animation: rotateAntiHorario 3s linear infinite;
+            transform-origin: center;
+        }
+
+        @keyframes rotateHorario {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes rotateAntiHorario {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(-360deg); }
+        }
+
+        .preloader-title {
+            color: #ffffff;
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-top: 20px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .preloader-counter {
+            color: #00e5ff;
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-top: 8px;
+            font-family: monospace;
+        }
+
+        /* --- APP CARD --- */
+        @keyframes tremorCiclo {
+            0%, 80% { transform: translate(0, 0); }
+            84% { transform: translate(4px, 0); }
+            88% { transform: translate(-4px, 0); }
+            92% { transform: translate(0, -4px); }
+            96% { transform: translate(0, 4px); }
+            100% { transform: translate(0, 0); }
+        }
+
+        .card-flutuante {
+            position: relative;
+            z-index: 10;
+            background-color: rgba(229, 57, 53, 0.92);
+            backdrop-filter: blur(8px);
+            color: #ffffff;
+            width: 100%;
+            max-width: 420px;
+            padding: 25px 20px;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            animation: tremorCiclo 5s infinite ease-in-out;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+
+        .card-flutuante.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .saudacao-bar {
+            background-color: rgba(0, 0, 0, 0.25);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            padding: 8px 12px;
+            text-align: center;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            text-transform: capitalize;
+        }
+
+        .card-flutuante h1 {
+            font-size: 1.4rem;
+            text-align: center;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .jornada-section {
+            margin-bottom: 18px;
+            background-color: rgba(0, 0, 0, 0.2);
+            padding: 12px;
+            border-radius: 10px;
+        }
+
+        .jornada-section label.titulo-pergunta {
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        .radio-options {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .radio-label {
+            flex: 1;
+            background-color: rgba(255, 255, 255, 0.15);
+            padding: 8px 4px;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .input-group {
+            margin-bottom: 14px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .input-group label {
+            font-size: 0.85rem;
+            margin-bottom: 4px;
+            font-weight: 500;
+        }
+
+        .input-group input {
+            padding: 10px 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            background-color: rgba(255, 255, 255, 0.95);
+            color: #333;
+            outline: none;
+        }
+
+        .btn-calcular {
+            width: 100%;
+            padding: 12px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 5px;
+        }
+
+        .resultado {
+            margin-top: 15px;
+            padding: 12px;
+            background-color: rgba(0, 0, 0, 0.35);
+            border-radius: 10px;
+            font-size: 0.9rem;
+            display: none;
+            line-height: 1.4;
+        }
+
+        .resultado p {
+            margin-bottom: 4px;
+        }
+
+        /* Botão do topo esquerdo */
+        .btn-regras-topo {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 60;
+            background: rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 8px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        .btn-regras-topo:active {
+            transform: scale(0.95);
+        }
+
+        /* Fundo/Container da tela deslizante (Esquerda para a Direita) */
+        .drawer-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 85%;
+            max-width: 320px;
+            height: 100%;
+            z-index: 100;
+            background: rgba(8, 12, 22, 0.92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-right: 1px solid rgba(0, 229, 255, 0.25);
+            box-shadow: 10px 0 30px rgba(0, 0, 0, 0.9);
+            overflow: hidden;
+            
+            transform: translateX(-105%);
+            transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        .drawer-container.aberto {
+            transform: translateX(0);
+        }
+
+        /* Canvas do Relógio Digital Animado no Fundo da Gaveta */
+        #clock-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+            opacity: 0.35;
+        }
+
+        /* Conteúdo interno da tela por cima do Canvas */
+        .drawer-conteudo {
+            position: relative;
+            z-index: 2;
+            padding: 24px 20px;
+            color: #ffffff;
+            font-family: system-ui, -apple-system, sans-serif;
+            height: 100%;
+            box-sizing: border-box;
+        }
+
+        /* Botão Fechar (X) */
+        .btn-fechar-drawer {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: #fff;
+            font-size: 1.5rem;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+            z-index: 5;
+        }
+
+        .btn-fechar-drawer:active {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .drawer-titulo {
+            margin: 10px 0 5px 0;
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: #00e5ff;
+        }
+
+        .drawer-divisor {
+            height: 2px;
+            background: linear-gradient(90deg, #00e5ff, transparent);
+            margin-bottom: 20px;
+            border-radius: 2px;
+        }
+
+        /* Estilo do Texto com Efeito de Digitação */
+        .texto-digitacao {
+            font-size: 0.95rem;
+            line-height: 1.7;
+            white-space: pre-wrap;
+            color: #ffffff;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <!-- Botão no topo esquerdo da tela inicial -->
+    <button id="btn-regras" class="btn-regras-topo">📋 Regras do ponto</button>
+
+    <!-- Painel Lateral (Drawer) das Regras com Relógio Digital Animado -->
+    <div id="drawer-regras" class="drawer-container">
+        <!-- Canvas para Animação do Relógio no Fundo -->
+        <canvas id="clock-canvas"></canvas>
+
+        <div class="drawer-conteudo">
+            <button id="btn-fechar-regras" class="btn-fechar-drawer">&times;</button>
+            <h2 class="drawer-titulo">📋 Regras do Ponto</h2>
+            <div class="drawer-divisor"></div>
+            <div id="texto-regras" class="texto-digitacao"></div>
+        </div>
+    </div>
+
+    <!-- Botão de Acessos no Rodapé (Consulta o MongoDB ao clicar) -->
+    <button type="button" class="contador-visitas" id="box-visitas" title="Clique para atualizar os acessos únicos de hoje">
+        👥 Acessos hoje: <span id="contador-numero">...</span>
+    </button>
+
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Preloader -->
+    <div id="preloader">
+        <div class="preloader-content">
+            <div class="svg-loader">
+                <svg viewBox="0 0 100 100">
+                    <defs>
+                        <linearGradient id="gradOuter" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#ff0055" />
+                            <stop offset="100%" stop-color="#ffbe0b" />
+                        </linearGradient>
+                    </defs>
+                    <circle class="ring-outer" cx="50" cy="50" r="44" fill="none" stroke="url(#gradOuter)" stroke-width="4" stroke-dasharray="200 70" stroke-linecap="round" />
+                </svg>
+                <svg viewBox="0 0 100 100">
+                    <defs>
+                        <linearGradient id="gradInner" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#00e5ff" />
+                            <stop offset="100%" stop-color="#3a86ff" />
+                        </linearGradient>
+                    </defs>
+                    <circle class="ring-inner" cx="50" cy="50" r="32" fill="none" stroke="url(#gradInner)" stroke-width="4" stroke-dasharray="130 50" stroke-linecap="round" />
+                </svg>
+            </div>
+            <div class="preloader-title">Carregando Amição</div>
+            <div class="preloader-counter" id="preloader-counter">0%</div>
+        </div>
+    </div>
+
+    <!-- App Main Card -->
+    <div class="card-flutuante" id="card-app">
+        <div class="saudacao-bar" id="saudacao-bar">Consultando Dourados-MS...</div>
+        <h1>Cálculo de Horário Amição.</h1>
+        
+        <form id="form-horarios">
+            <div class="jornada-section">
+                <label class="titulo-pergunta">Qual a sua jornada de trabalho?</label>
+                <div class="radio-options">
+                    <label class="radio-label"><input type="radio" name="jornada" value="7:00" required> 07:00</label>
+                    <label class="radio-label"><input type="radio" name="jornada" value="08:00"> 08:00hs</label>
+                    <label class="radio-label"><input type="radio" name="jornada" value="07:15"> 07:15hs</label>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label for="entrada">1. Horário de Entrada:</label>
+                <input type="time" id="entrada" required>
+            </div>
+
+            <div class="input-group">
+                <label for="saida-intervalo">2. Horário de Saída (Intervalo):</label>
+                <input type="time" id="saida-intervalo" required>
+            </div>
+
+            <div class="input-group">
+                <label for="volta-intervalo">3. Horário de Entrada (Intervalo):</label>
+                <input type="time" id="volta-intervalo" required>
+            </div>
+
+            <div class="input-group">
+                <label for="saida">4. Horário de Saída:</label>
+                <input type="time" id="saida" required>
+            </div>
+
+            <button type="button" class="btn-calcular" id="btn-calcular">Realizar Cálculo</button>
+        </form>
+
+        <div id="resultado" class="resultado"></div>
+    </div>
+
+    <script>
+        // --- 1. CANVAS DO RELÓGIO DIGITAL/NEON PARA O FUNDO DA GAVETA ---
+        const clockCanvas = document.getElementById('clock-canvas');
+        const clockCtx = clockCanvas.getContext('2d');
+        let clockAngle = 0;
+
+        function resizeClockCanvas() {
+            const drawerContainer = document.getElementById('drawer-regras');
+            clockCanvas.width = drawerContainer.clientWidth;
+            clockCanvas.height = drawerContainer.clientHeight;
+        }
+        window.addEventListener('resize', resizeClockCanvas);
+        resizeClockCanvas();
+
+        function drawAnimatedDigitalClock() {
+            const w = clockCanvas.width;
+            const h = clockCanvas.height;
+            if (w === 0 || h === 0) return;
+
+            clockCtx.clearRect(0, 0, w, h);
+
+            const centerX = w / 2;
+            const centerY = h / 2 + 30;
+            const radius = Math.min(w, h) * 0.35;
+
+            clockAngle += 0.01;
+
+            clockCtx.save();
+            clockCtx.translate(centerX, centerY);
+            clockCtx.rotate(clockAngle);
+            clockCtx.strokeStyle = 'rgba(0, 229, 255, 0.4)';
+            clockCtx.lineWidth = 10;
+            clockCtx.setLineDash([8, 6]);
+            clockCtx.beginPath();
+            clockCtx.arc(0, 0, radius, 0, Math.PI * 2);
+            clockCtx.stroke();
+            clockCtx.restore();
+
+            clockCtx.save();
+            clockCtx.translate(centerX, centerY);
+            clockCtx.rotate(-clockAngle * 5.5);
+            clockCtx.strokeStyle = 'rgba(255, 0, 85, 0.3)';
+            clockCtx.lineWidth = 2.5;
+            clockCtx.setLineDash([4, 10]);
+            clockCtx.beginPath();
+            clockCtx.arc(0, 0, radius * 0.75, 0, Math.PI * 2);
+            clockCtx.stroke();
+            clockCtx.restore();
+
+            const agora = new Date();
+            const horas = String(agora.getHours()).padStart(2, '0');
+            const minutos = String(agora.getMinutes()).padStart(2, '0');
+            const segundos = String(agora.getSeconds()).padStart(2, '0');
+            const textoHora = `${horas}:${minutos}:${segundos}`;
+
+            clockCtx.font = '700 1.6rem monospace';
+            clockCtx.fillStyle = '#eae1e3';
+            clockCtx.textAlign = 'center';
+            clockCtx.textBaseline = 'middle';
+            clockCtx.shadowBlur = 12;
+            clockCtx.shadowColor = '#362328';
+            clockCtx.fillText(textoHora, centerX, centerY);
+            clockCtx.shadowBlur = 0;
+
+            requestAnimationFrame(drawAnimatedDigitalClock);
+        }
+        drawAnimatedDigitalClock();
+
+        // --- 2. LÓGICA DO DRAWER E EFEITO TYPEWRITER ---
+        const btnRegras = document.getElementById('btn-regras');
+        const btnFechar = document.getElementById('btn-fechar-regras');
+        const drawer = document.getElementById('drawer-regras');
+        const elementoTexto = document.getElementById('texto-regras');
+
+        const regrasTexto = `1. Não fazer mais de 05:50 direto!\n\n2. Não fazer mais de 01:50 de intervalo!\n\n3. Não fazer menos de 01:10 de intervalo!`;
+
+        let intervaloDigitacao = null;
+
+        function animarTexto(texto, elemento, velocidade = 35) {
+            elemento.textContent = '';
+            let index = 0;
+            
+            if (intervaloDigitacao) clearInterval(intervaloDigitacao);
+
+            intervaloDigitacao = setInterval(() => {
+                if (index < texto.length) {
+                    elemento.textContent += texto.charAt(index);
+                    index++;
+                } else {
+                    clearInterval(intervaloDigitacao);
+                }
+            }, velocidade);
+        }
+
+        btnRegras.addEventListener('click', () => {
+            drawer.classList.add('aberto');
+            resizeClockCanvas();
+            setTimeout(() => {
+                animarTexto(regrasTexto, elementoTexto);
+            }, 200);
+        });
+
+        btnFechar.addEventListener('click', () => {
+            drawer.classList.remove('aberto');
+            if (intervaloDigitacao) clearInterval(intervaloDigitacao);
+        });
+        
+        // --- SALVAR E RECUPERAR DADOS DOS INPUTS ---
+        const idsDosInputs = ['entrada', 'saida-intervalo', 'volta-intervalo','saida'];
+
+        function carregarDadosSalvos() {
+            idsDosInputs.forEach(id => {
+                const elemento = document.getElementById(id);
+                if (elemento) {
+                    const valorSalvo = localStorage.getItem('salvo_' + id);
+                    if (valorSalvo) {
+                        elemento.value = valorSalvo;
+                    }
+
+                    elemento.addEventListener('input', (e) => {
+                        localStorage.setItem('salvo_' + id, e.target.value);
+                    });
+                }
+            });
+        }
+        carregarDadosSalvos();
+
+        // --- CONTADOR DE ACESSOS DIÁRIOS (MONGODB + BOTÃO INFERIOR) ---
+        const boxVisitas = document.getElementById('box-visitas');
+        const spanNumero = document.getElementById('contador-numero');
+
+        function obterDeviceIdPersistente() {
+            const chave = 'amicao_device_uuid';
+            let id = localStorage.getItem(chave);
+            if (!id) {
+                id = (crypto && crypto.randomUUID)
+                    ? crypto.randomUUID()
+                    : 'dev_' + Math.random().toString(36).slice(2) + '_' + Date.now();
+                localStorage.setItem(chave, id);
+            }
+            return id;
+        }
+
+        function renderizarNumero(valor) {
+            const numero = Number(valor);
+            spanNumero.textContent = Number.isFinite(numero)
+                ? numero.toLocaleString('pt-BR')
+                : '0';
+        }
+
+        // Registra o acesso único do dispositivo no dia atual (POST /api/acessos)
+        async function registrarAcessoDiarioNoBanco() {
+            try {
+                const resp = await fetch('/api/acessos', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ deviceId: obterDeviceIdPersistente() })
+                });
+
+                if (!resp.ok) throw new Error('Resposta inválida do servidor');
+                const data = await resp.json();
+
+                if (data && data.ok) {
+                    renderizarNumero(data.totalAcessosHoje);
+                    return;
+                }
+                throw new Error('Falha nos dados retornados');
+            } catch (err) {
+                // Fallback caso abra o HTML sem servidor Node/MongoDB rodando
+                const hoje = new Date().toDateString();
+                let totalLocal = parseInt(localStorage.getItem('amicao_fallback_total'), 10) || 0;
+                if (localStorage.getItem('amicao_fallback_dia') !== hoje) {
+                    totalLocal += 1;
+                    localStorage.setItem('amicao_fallback_total', String(totalLocal));
+                    localStorage.setItem('amicao_fallback_dia', hoje);
+                }
+                renderizarNumero(totalLocal);
+            }
+        }
+
+        // Consulta o total atualizado no MongoDB ao clicar no botão lá embaixo (GET /api/acessos)
+        async function consultarAcessosAoClicar() {
+            const textoAnterior = spanNumero.textContent;
+            spanNumero.textContent = '↻';
+
+            try {
+                const resp = await fetch('/api/acessos', { cache: 'no-store' });
+                if (!resp.ok) throw new Error('Erro HTTP');
+                const data = await resp.json();
+
+                if (data && data.ok) {
+                    renderizarNumero(data.totalAcessosHoje);
+                } else {
+                    spanNumero.textContent = textoAnterior;
+                }
+            } catch (err) {
+                const totalLocal = parseInt(localStorage.getItem('amicao_fallback_total'), 10) || 0;
+                renderizarNumero(totalLocal);
+            }
+        }
+
+        boxVisitas.addEventListener('click', consultarAcessosAoClicar);
+        registrarAcessoDiarioNoBanco();
+
+        // --- PRELOADER ---
+        let count = 0;
+        const counterEl = document.getElementById('preloader-counter');
+        const preloader = document.getElementById('preloader');
+        const cardApp = document.getElementById('card-app');
+
+        const loadInterval = setInterval(() => {
+            count += 4;
+            if (count >= 100) {
+                count = 100;
+                counterEl.textContent = count + '%';
+                clearInterval(loadInterval);
+
+                setTimeout(() => {
+                    preloader.style.opacity = '0';
+                    preloader.style.visibility = 'hidden';
+                    cardApp.classList.add('visible');
+
+                    if (typeof confetti === 'function') {
+                        confetti({
+                            particleCount: 80,
+                            spread: 70,
+                            origin: { y: 0.6 },
+                            shapes: ['circle'],
+                            colors: ['#ff0055', '#00e5ff', '#ffbe0b', '#ffffff']
+                        });
+                    }
+                }, 1500);
+            } else {
+                counterEl.textContent = count + '%';
+            }
+        }, 40);
+
+        // --- SISTEMA DE CLIMA (DOURADOS - MS) & BACKGROUND CANVAS ---
+        const bgCanvas = document.getElementById('bg-canvas');
+        const bgCtx = bgCanvas.getContext('2d');
+
+        let currentPeriod = 'dia';
+        let currentWeather = 'limpo';
+        let currentTemp = '';
+
+        function resizeBgCanvas() {
+            bgCanvas.width = window.innerWidth;
+            bgCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeBgCanvas);
+        resizeBgCanvas();
+
+        let rainDrops = Array.from({ length: 90 }, () => ({
+            x: Math.random() * window.innerWidth,
+            y: Math.random() * window.innerHeight,
+            length: Math.random() * 15 + 10,
+            speed: Math.random() * 8 + 6,
+            opacity: Math.random() * 0.4 + 0.3
+        }));
+
+        let stars = Array.from({ length: 40 }, () => ({
+            x: Math.random() * window.innerWidth,
+            y: Math.random() * window.innerHeight,
+            size: Math.random() * 2 + 0.5,
+            alpha: Math.random()
+        }));
+
+        function atualizarSaudacao() {
+            const saudacaoBar = document.getElementById('saudacao-bar');
+            let textoSaudacao = '';
+            let emojiClima = '';
+
+            if (currentPeriod === 'dia') textoSaudacao = '☀️ Bom dia';
+            else if (currentPeriod === 'tarde') textoSaudacao = '🌅 Boua tarde';
+            else textoSaudacao = '🌙 Boua noite';
+
+            if (currentWeather === 'chuva') emojiClima = '🌧️ Chuva';
+            else if (currentWeather === 'nublado') emojiClima = '☁️ Nublado';
+            else emojiClima = '☀️ Limpo';
+
+            const tempInfo = currentTemp ? ` ${currentTemp}°C` : '';
+            saudacaoBar.textContent = `${textoSaudacao} | Dourados${tempInfo} ${emojiClima}`;
+        }
+
+        async function carregarClimaDourados() {
+            const now = new Date();
+            const hours = now.getHours();
+
+            if (hours >= 5 && hours < 12) currentPeriod = 'dia';
+            else if (hours >= 12 && hours < 18) currentPeriod = 'tarde';
+            else currentPeriod = 'noite';
+
+            try {
+                const url = 'https://api.open-meteo.com/v1/forecast?latitude=-22.2231&longitude=-54.8064&current_weather=true';
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data && data.current_weather) {
+                    currentTemp = Math.round(data.current_weather.temperature);
+                    const code = data.current_weather.weathercode;
+
+                    if (code >= 51 && code <= 99) {
+                        currentWeather = 'chuva';
+                    } else if (code >= 1 && code <= 48) {
+                        currentWeather = 'nublado';
+                    } else {
+                        currentWeather = 'limpo';
+                    }
+                }
+            } catch (err) {
+                console.log('Modo offline: usando clima padrão.');
+            } finally {
+                atualizarSaudacao();
+            }
+        }
+        carregarClimaDourados();
+
+        function renderBackground() {
+            const w = bgCanvas.width;
+            const h = bgCanvas.height;
+
+            if (currentWeather === 'chuva') {
+                let grad = bgCtx.createLinearGradient(0, 0, 0, h);
+                grad.addColorStop(0, '#1a2a3a');
+                grad.addColorStop(1, '#0d1520');
+                bgCtx.fillStyle = grad;
+                bgCtx.fillRect(0, 0, w, h);
+
+                bgCtx.strokeStyle = 'rgba(174, 194, 224, 0.6)';
+                bgCtx.lineWidth = 1.5;
+                bgCtx.beginPath();
+                rainDrops.forEach(d => {
+                    bgCtx.moveTo(d.x, d.y);
+                    bgCtx.lineTo(d.x - 2, d.y + d.length);
+                    d.y += d.speed;
+                    d.x -= 0.5;
+                    if (d.y > h) {
+                        d.y = -20;
+                        d.x = Math.random() * w;
+                    }
+                });
+                bgCtx.stroke();
+
+            } else if (currentWeather === 'nublado') {
+                let grad = bgCtx.createLinearGradient(0, 0, 0, h);
+                grad.addColorStop(0, '#4b6cb7');
+                grad.addColorStop(1, '#182848');
+                bgCtx.fillStyle = grad;
+                bgCtx.fillRect(0, 0, w, h);
+
+                bgCtx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+                bgCtx.beginPath();
+                bgCtx.arc(w * 0.3, h * 0.2, 90, 0, Math.PI * 2);
+                bgCtx.arc(w * 0.5, h * 0.25, 110, 0, Math.PI * 2);
+                bgCtx.arc(w * 0.7, h * 0.18, 85, 0, Math.PI * 2);
+                bgCtx.fill();
+
+            } else {
+                if (currentPeriod === 'dia') {
+                    let grad = bgCtx.createLinearGradient(0, 0, 0, h);
+                    grad.addColorStop(0, '#2980b9');
+                    grad.addColorStop(1, '#6dd5fa');
+                    bgCtx.fillStyle = grad;
+                    bgCtx.fillRect(0, 0, w, h);
+
+                    bgCtx.fillStyle = '#ffea00';
+                    bgCtx.beginPath();
+                    bgCtx.arc(w * 0.8, h * 0.2, 35, 0, Math.PI * 2);
+                    bgCtx.fill();
+                } else if (currentPeriod === 'tarde') {
+                    let grad = bgCtx.createLinearGradient(0, 0, 0, h);
+                    grad.addColorStop(0, '#2c3e50');
+                    grad.addColorStop(0.5, '#fd746c');
+                    grad.addColorStop(1, '#ff9966');
+                    bgCtx.fillStyle = grad;
+                    bgCtx.fillRect(0, 0, w, h);
+
+                    bgCtx.fillStyle = '#ffcc00';
+                    bgCtx.beginPath();
+                    bgCtx.arc(w * 0.5, h * 0.65, 50, 0, Math.PI * 2);
+                    bgCtx.fill();
+                } else {
+                    let grad = bgCtx.createLinearGradient(0, 0, 0, h);
+                    grad.addColorStop(0, '#0b0d17');
+                    grad.addColorStop(1, '#1c233e');
+                    bgCtx.fillStyle = grad;
+                    bgCtx.fillRect(0, 0, w, h);
+
+                    bgCtx.fillStyle = '#ffffff';
+                    stars.forEach(s => {
+                        bgCtx.globalAlpha = s.alpha;
+                        bgCtx.beginPath();
+                        bgCtx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                        bgCtx.fill();
+                    });
+                    bgCtx.globalAlpha = 1;
+
+                    bgCtx.fillStyle = '#e0e6ed';
+                    bgCtx.beginPath();
+                    bgCtx.arc(w * 0.8, h * 0.2, 30, 0, Math.PI * 2);
+                    bgCtx.fill();
+                }
+            }
+
+            requestAnimationFrame(renderBackground);
+        }
+        renderBackground();
+
+        // --- CÁLCULO ---
+        document.addEventListener('DOMContentLoaded', function() {
+            const botao = document.getElementById('btn-calcular');
+            
+            botao.addEventListener('click', function() {
+                const jornadaSelecionada = document.querySelector('input[name="jornada"]:checked');
+                const entrada = document.getElementById('entrada').value;
+                const saidaIntervalo = document.getElementById('saida-intervalo').value;
+                const voltaIntervalo = document.getElementById('volta-intervalo').value;
+                const saida = document.getElementById('saida').value;
+                const divResultado = document.getElementById('resultado');
+
+                if (!jornadaSelecionada) {
+                    alert('Selecione a jornada!');
+                    return;
+                }
+
+                if (!entrada || !saidaIntervalo || !voltaIntervalo || !saida) {
+                    alert('Preencha todos os horários!');
+                    return;
+                }
+
+                function paraMinutos(horario) {
+                    const [h, m] = horario.split(':').map(Number);
+                    return h * 60 + m;
+                }
+
+                function formatarHoras(minutosTotais) {
+                    const h = Math.floor(minutosTotais / 60);
+                    const m = minutosTotais % 60;
+                    return `${h}h ${m < 10 ? '0' : ''}${m}min`;
+                }
+
+                const minEntrada = paraMinutos(entrada);
+                const minSaidaIntervalo = paraMinutos(saidaIntervalo);
+                const minVoltaIntervalo = paraMinutos(voltaIntervalo);
+                const minSaida = paraMinutos(saida);
+
+                const minutosIntervalo = minVoltaIntervalo - minSaidaIntervalo;
+                const totalMinutosTrabalho = (minSaidaIntervalo - minEntrada) + (minSaida - minVoltaIntervalo);
+
+                const [jornadaH, jornadaM] = jornadaSelecionada.value.split(':').map(Number);
+                const totalMinutosJornada = jornadaH * 60 + jornadaM;
+                
+                let textoJornada = '';
+                let bateuMeta = false;
+
+                if (totalMinutosTrabalho === totalMinutosJornada) {
+                    textoJornada = '✅ Horas batem com a jornada escolhida (Tudo OK!).';
+                    bateuMeta = true;
+                } else if (totalMinutosTrabalho > totalMinutosJornada) {
+                    textoJornada = `⚡ Acima (${formatarHoras(totalMinutosTrabalho - totalMinutosJornada)} a mais).`;
+                } else {
+                    textoJornada = `⚠️ Abaixo (${formatarHoras(totalMinutosJornada - totalMinutosTrabalho)} faltando).`;
+                }
+
+                divResultado.style.display = 'block';
+                divResultado.innerHTML = `
+                    <p><b>⏱️ Total:</b> ${formatarHoras(totalMinutosTrabalho)}</p>
+                    <p>🕒 Intervalo: ${formatarHoras(minutosIntervalo)} ${minutosIntervalo > 120 ? '(>2h)' : ''}</p>
+                    <p>${textoJornada}</p>
+                `;
+
+                if (bateuMeta && typeof confetti === 'function') {
+                    confetti({
+                        particleCount: 100,
+                        spread: 90,
+                        origin: { y: 0.7 },
+                        shapes: ['circle'],
+                        colors: ['#00e5ff', '#ffbe0b', '#ffffff']
+                    });
+                }
+            });
+        });
+    </script>
+</body>
+</html>
